@@ -1,15 +1,7 @@
 // Guarda la app en el celular para que abra sin internet.
-// Cambia la versión cada vez que subas cambios a GitHub.
-const VERSION = "lector-empaque-v2";
-const ARCHIVOS = [
-  "./",
-  "index.html",
-  "manifest.json",
-  "xlsx.full.min.js",
-  "icon-180.png",
-  "icon-192.png",
-  "icon-512.png"
-];
+// Con internet siempre carga la versión más nueva; sin internet usa la guardada.
+const VERSION = "lector-empaque-v3";
+const ARCHIVOS = ["./", "index.html", "manifest.json", "xlsx.full.min.js", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
@@ -25,8 +17,10 @@ self.addEventListener("activate", e => {
 
 self.addEventListener("fetch", e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return; // las llamadas a la IA van directo a internet
+  if (e.request.method !== "GET" || url.origin !== location.origin) return; // la IA va directo a internet
   e.respondWith(
-    caches.match(e.request, { ignoreSearch: true }).then(r => r || fetch(e.request))
+    fetch(e.request)
+      .then(r => { const copia = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copia)); return r; })
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
