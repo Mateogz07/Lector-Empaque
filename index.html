@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F4E78">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lector Empaque">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Lector Empaque</title>
+<style>
+  :root{--azul:#1F4E78;--azul2:#2E75B6;--fondo:#F3F5F8;--tarjeta:#fff;--texto:#1d2733;--gris:#6b7685;--borde:#d9dee5;--ama:#FFF2CC;--ama2:#E0B000;--verde:#2E7D32;--rojo:#C62828}
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--fondo);color:var(--texto);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+  header{position:sticky;top:0;z-index:5;background:var(--azul);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:10px}
+  header h1{font-size:18px;margin:0;flex:1}
+  header small{display:block;font-weight:400;opacity:.8;font-size:12px}
+  .icono-btn{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:10px;width:40px;height:40px;font-size:20px}
+  main{padding:14px 14px calc(env(safe-area-inset-bottom) + 90px);max-width:760px;margin:0 auto}
+  .tarjeta{background:var(--tarjeta);border-radius:14px;padding:14px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  .tarjeta h2{font-size:15px;margin:0 0 10px;color:var(--azul)}
+  .fila-btn{display:flex;gap:10px}
+  .btn{flex:1;border:0;border-radius:12px;padding:14px 12px;font-size:15px;font-weight:600;background:var(--azul2);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px}
+  .btn.sec{background:#e8eef6;color:var(--azul)}
+  .btn.peligro{background:#fdecec;color:var(--rojo)}
+  .btn.verde{background:var(--verde)}
+  .btn:disabled{opacity:.5}
+  .estado{font-size:13px;color:var(--gris);margin-top:10px;min-height:18px}
+  .aviso{background:var(--ama);border-left:4px solid var(--ama2);padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:12px}
+  .hoja{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--borde)}
+  .hoja:first-of-type{border-top:0}
+  .hoja img{width:52px;height:52px;object-fit:cover;border-radius:8px;background:#eee}
+  .hoja .info{flex:1;min-width:0}
+  .hoja .t{font-weight:600;font-size:14px}
+  .hoja .s{font-size:12px;color:var(--gris);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .badge{font-size:11px;font-weight:700;padding:3px 8px;border-radius:20px}
+  .badge.rev{background:var(--ama);color:#8a6d00}
+  .badge.ok{background:#e3f3e5;color:var(--verde)}
+  .vacio{color:var(--gris);font-size:14px;text-align:center;padding:14px 0}
+  .totales{display:flex;gap:10px;margin-bottom:12px}
+  .totales div{flex:1;background:#e8eef6;border-radius:10px;padding:8px;text-align:center}
+  .totales b{display:block;font-size:20px;color:var(--azul)}
+  .totales span{font-size:11px;color:var(--gris)}
+  /* Editor */
+  #editor{position:fixed;inset:0;background:var(--fondo);z-index:20;display:none;flex-direction:column}
+  #editor.abierto{display:flex}
+  #editor .barra{background:var(--azul);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;display:flex;align-items:center;gap:10px}
+  #editor .barra h3{flex:1;margin:0;font-size:16px}
+  #editor .cuerpo{flex:1;overflow:auto;padding:12px 12px 20px}
+  #editor .pie{display:flex;gap:10px;padding:10px 12px calc(env(safe-area-inset-bottom) + 10px);background:#fff;border-top:1px solid var(--borde)}
+  .foto-zoom{overflow:auto;border-radius:10px;background:#222;max-height:45vh;margin-bottom:12px}
+  .foto-zoom img{display:block;width:100%;transition:width .2s}
+  .foto-zoom.zoom img{width:260%}
+  .foto-ayuda{font-size:12px;color:var(--gris);margin:-6px 0 12px}
+  .campos{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+  .campos label{font-size:12px;color:var(--gris);display:flex;flex-direction:column;gap:3px}
+  .campos label.ancho{grid-column:1/-1}
+  input,select{font-size:16px;padding:9px 10px;border:1px solid var(--borde);border-radius:8px;background:#fff;color:var(--texto);width:100%}
+  .tabla-wrap{overflow-x:auto;background:#fff;border-radius:10px;border:1px solid var(--borde)}
+  table{border-collapse:collapse;min-width:720px;width:100%}
+  th{background:var(--azul);color:#fff;font-size:12px;padding:8px 4px;position:sticky;top:0}
+  td{border-top:1px solid var(--borde);padding:3px}
+  td input{padding:7px 5px;font-size:15px;border-color:transparent;background:transparent}
+  td input:focus{border-color:var(--azul2);background:#fff}
+  tr.dudosa td{background:var(--ama)}
+  tr.nota td{background:var(--ama);font-size:12px;color:#6b5400;padding:4px 8px 8px}
+  tr.nota button{margin-left:8px;border:0;background:#fff;border-radius:6px;padding:4px 8px;font-size:12px;color:var(--verde);font-weight:700}
+  .quitar{border:0;background:none;color:var(--rojo);font-size:18px;padding:4px 8px}
+  .agregar{margin-top:10px}
+  /* Ajustes */
+  dialog{border:0;border-radius:16px;padding:0;width:min(92vw,460px)}
+  dialog::backdrop{background:rgba(0,0,0,.45)}
+  .dlg{padding:18px}
+  .dlg h3{margin:0 0 12px;color:var(--azul)}
+  .dlg label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
+  .dlg p{font-size:12px;color:var(--gris);margin:6px 0 0}
+  .dlg .fila-btn{margin-top:16px}
+  .spinner{width:16px;height:16px;border:2px solid #cfd8e3;border-top-color:var(--azul2);border-radius:50%;display:inline-block;animation:g 0.8s linear infinite;vertical-align:-3px;margin-right:6px}
+  @keyframes g{to{transform:rotate(360deg)}}
+  .toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 20px);transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:50;opacity:0;transition:opacity .25s;pointer-events:none;max-width:90vw;text-align:center}
+  .toast.ver{opacity:1}
+  input[type=file]{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Lector Empaque<small>Formato 10F-106 → Excel</small></h1>
+  <button class="icono-btn" id="btnAjustes" aria-label="Ajustes">⚙️</button>
+</header>
+
+<main>
+  <div class="aviso" id="avisoLlave" hidden>Primero configura la llave de la IA en ⚙️ Ajustes.</div>
+
+  <section class="tarjeta">
+    <h2>Nueva hoja</h2>
+    <div class="fila-btn">
+      <button class="btn" id="btnCamara">📷 Tomar foto</button>
+      <button class="btn sec" id="btnGaleria">🖼️ Galería</button>
+    </div>
+    <input type="file" id="inCamara" accept="image/*" capture="environment">
+    <input type="file" id="inGaleria" accept="image/*" multiple>
+    <div class="estado" id="estado"></div>
+    <div id="cajaPendientes" hidden style="margin-top:10px">
+      <button class="btn sec" id="btnPendientes" style="width:100%"></button>
+    </div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Hojas leídas</h2>
+    <div class="totales">
+      <div><b id="totHojas">0</b><span>hojas</span></div>
+      <div><b id="totFilas">0</b><span>filas</span></div>
+      <div><b id="totRev">0</b><span>por revisar</span></div>
+    </div>
+    <div id="lista"></div>
+  </section>
+
+  <section class="tarjeta">
+    <h2>Exportar</h2>
+    <div class="fila-btn">
+      <button class="btn verde" id="btnExportar">📊 Exportar Excel</button>
+    </div>
+    <div class="fila-btn" style="margin-top:10px">
+      <button class="btn peligro" id="btnVaciar">🗑️ Vaciar hojas</button>
+    </div>
+    <div class="estado">El Excel trae todas las hojas de la lista. Después de enviarlo puedes vaciar la lista.</div>
+  </section>
+</main>
+
+<!-- Editor de una hoja -->
+<div id="editor">
+  <div class="barra">
+    <button class="icono-btn" id="edCerrar" aria-label="Cerrar">✕</button>
+    <h3>Revisar hoja</h3>
+    <button class="icono-btn" id="edBorrar" aria-label="Borrar hoja">🗑️</button>
+  </div>
+  <div class="cuerpo">
+    <div class="foto-zoom" id="edFotoCaja"><img id="edFoto" alt="Foto de la hoja"></div>
+    <div class="foto-ayuda">Toca la foto para acercar o alejar.</div>
+    <div class="campos">
+      <label>Fecha<input id="edFecha" placeholder="DD-MM-AAAA"></label>
+      <label>Proceso
+        <select id="edProceso">
+          <option>ETIQUETADO</option><option>AUDITORÍA FINAL</option><option>SIN MARCAR</option>
+        </select>
+      </label>
+      <label class="ancho">Inspector<input id="edInspector"></label>
+    </div>
+    <div class="tabla-wrap">
+      <table>
+        <thead><tr>
+          <th>Ref.</th><th>Gén.</th><th>Talla</th><th>Color</th><th>Destino</th><th>Cant. rev.</th><th>Hallazgos</th><th>Defect.</th><th></th>
+        </tr></thead>
+        <tbody id="edFilas"></tbody>
+      </table>
+    </div>
+    <button class="btn sec agregar" id="edAgregar" style="width:100%">＋ Agregar fila</button>
+  </div>
+  <div class="pie">
+    <button class="btn sec" id="edCancelar">Cancelar</button>
+    <button class="btn" id="edGuardar">Guardar</button>
+  </div>
+</div>
+
+<!-- Ajustes -->
+<dialog id="dlgAjustes">
+  <form class="dlg" method="dialog" id="formAjustes">
+    <h3>Ajustes</h3>
+    <label for="ajProveedor">Proveedor de IA</label>
+    <select id="ajProveedor">
+      <option value="gemini">Google Gemini</option>
+      <option value="claude">Anthropic Claude</option>
+    </select>
+    <label for="ajLlave">Llave (API key)</label>
+    <input id="ajLlave" type="password" autocomplete="off" placeholder="Pega aquí tu llave">
+    <p id="ajAyudaLlave"></p>
+    <label for="ajModelo">Modelo</label>
+    <input id="ajModelo" autocomplete="off">
+    <p>Si sale error de modelo, cámbialo aquí sin tocar el código.</p>
+    <p>La llave se guarda solo en este celular.</p>
+    <div class="fila-btn">
+      <button class="btn sec" value="cancelar" type="submit">Cancelar</button>
+      <button class="btn" value="guardar" type="submit" id="ajGuardar">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script src="xlsx.full.min.js"></script>
+<script>
+"use strict";
+/* ================= Configuración ================= */
+const MODELOS = { gemini: "gemini-3.7-flash", claude: "claude-sonnet-5-5" };
+const AYUDA_LLAVE = {
+  gemini: "Gratis en aistudio.google.com → Get API key. Ojo: en la capa gratuita Google puede usar los datos para mejorar sus productos.",
+  claude: "En console.anthropic.com → API Keys. Se paga por uso (unos centavos de dólar por foto)."
+};
+const INSTRUCCIONES = `Esta foto es un formato de planta de confección: "FORMATO INSPECCIÓN EMPAQUE 100%" (código 10F-106), diligenciado a mano. La foto puede estar rotada; léela en la orientación correcta.
+
+Columnas de la tabla, en orden: Referencia | Genero | Talla | Color | Destino | Cantidad Revisada | Hallazgos/código defecto | Cantidad Uds defectuosas.
+
+Reglas:
+- Transcribe SOLO las filas que tienen datos, en el orden de la hoja (de arriba hacia abajo). Ignora filas vacías.
+- No inventes ni completes por deducción: si un valor no se lee, déjalo vacío (o null en cantidades) y explícalo en "dudoso".
+- Referencia y Color son códigos numéricos (Referencia ~4 dígitos, Color ~5 dígitos). Cuidado con 0/6, 1/7, 3/8, 4/9.
+- En las cantidades, "SO" o "S0" escrito a mano normalmente es 50.
+- Género suele ser M (hombre) o W (mujer). Talla: XS, S, M, L, XL, XXL.
+- Destino son abreviaturas (ej. "can", "shang", "china", "M1", "M2"): transcríbelo tal cual.
+- Si una celda tiene comillas (") o raya de "ídem", repite el valor de la fila anterior y anótalo en "dudoso".
+- "dudoso" va vacío si todo se lee claro; si no, di qué campo es dudoso y por qué (corto).
+- La fecha va en formato DD-MM-AAAA. "proceso" es la casilla marcada: ETIQUETADO, AUDITORÍA FINAL o SIN MARCAR.`;
+
+const CAMPOS_FILA = ["referencia","genero","talla","color","destino","cantidad_revisada","hallazgos","cantidad_defectuosa","dudoso"];
+
+function esquemaJSON(estiloGemini) {
+  const S = t => estiloGemini ? t.toUpperCase() : t;
+  const entero = estiloGemini ? { type: "INTEGER", nullable: true } : { type: ["integer","null"] };
+  const fila = { type: S("object"), properties: {}, required: CAMPOS_FILA };
+  for (const c of CAMPOS_FILA) fila.properties[c] = c.startsWith("cantidad") ? entero : { type: S("string") };
+  return {
+    type: S("object"),
+    properties: {
+      fecha: { type: S("string") },
+      inspector: { type: S("string") },
+      proceso: { type: S("string"), enum: ["ETIQUETADO","AUDITORÍA FINAL","SIN MARCAR"] },
+      filas: { type: S("array"), items: fila }
+    },
+    required: ["fecha","inspector","proceso","filas"]
+  };
+}
+
+/* ================= Ajustes ================= */
+function leerAjustes() {
+  let a = {};
+  try { a = JSON.parse(localStorage.getItem("ajustes") || "{}"); } catch (e) {}
+  a.proveedor = a.proveedor || "gemini";
+  a.modelo = a.modelo || MODELOS[a.proveedor];
+  a.llave = a.llave || "";
+  return a;
+}
+function guardarAjustes(a) { try { localStorage.setItem("ajustes", JSON.stringify(a)); } catch (e) {} }
+
+/* ================= Base de datos local (IndexedDB) ================= */
+const dbP = new Promise((ok, mal) => {
+  const r = indexedDB.open("lector-empaque", 1);
+  r.onupgradeneeded = () => {
+    r.result.createObjectStore("hojas", { keyPath: "id" });
+    r.result.createObjectStore("pendientes", { keyPath: "id" });
+  };
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => mal(r.error);
+});
+async function op(almacen, modo, fn) {
+  const db = await dbP;
+  return new Promise((ok, mal) => {
+    const t = db.transaction(almacen, modo);
+    const req = fn(t.objectStore(almacen));
+    t.oncomplete = () => ok(req ? req.result : undefined);
+    t.onerror = () => mal(t.error);
+  });
+}
+const guardar = (a, v) => op(a, "readwrite", s => s.put(v));
+const borrar = (a, k) => op(a, "readwrite", s => s.delete(k));
+const todos = a => op(a, "readonly", s => s.getAll());
+const vaciar = a => op(a, "readwrite", s => s.clear());
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/* ================= Imágenes ================= */
+async function reducir(blob, max, calidad) {
+  let fuente;
+  try { fuente = await createImageBitmap(blob, { imageOrientation: "from-image" }); }
+  catch (e) {
+    fuente = await new Promise((ok, mal) => {
+      const im = new Image(); im.onload = () => ok(im); im.onerror = mal; im.src = URL.createObjectURL(blob);
+    });
+  }
+  const w = fuente.width, h = fuente.height, k = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement("canvas");
+  c.width = Math.round(w * k); c.height = Math.round(h * k);
+  c.getContext("2d").drawImage(fuente, 0, 0, c.width, c.height);
+  return new Promise(ok => c.toBlob(ok, "image/jpeg", calidad));
+}
+function aBase64(blob) {
+  return new Promise((ok, mal) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(String(fr.result).split(",")[1]);
+    fr.onerror = () => mal(fr.error);
+    fr.readAsDataURL(blob);
+  });
+}
+
+/* ================= Lectura con IA ================= */
+async function leerConIA(blob) {
+  const aj = leerAjustes();
+  if (!aj.llave) throw new Error("Falta la llave de la IA (⚙️ Ajustes)");
+  const b64 = await aBase64(blob);
+  return aj.proveedor === "claude" ? leerClaude(aj, b64) : leerGemini(aj, b64);
+}
+
+async function leerGemini(aj, b64) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(aj.modelo)}:generateContent?key=${encodeURIComponent(aj.llave)}`;
+  const r = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: b64 } }, { text: INSTRUCCIONES }] }],
+      generationConfig: { responseMimeType: "application/json", responseSchema: esquemaJSON(true), temperature: 0 }
+    })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("Gemini: " + (d.error && d.error.message || r.status));
+  const partes = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
+  const texto = partes.filter(p => p.text && !p.thought).map(p => p.text).join("");
+  if (!texto) throw new Error("Gemini no devolvió datos");
+  return JSON.parse(texto);
+}
+
+async function leerClaude(aj, b64) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      "x-api-key": aj.llave,
+      "anthropic-version": "2023-06-01",
+      "anthropic-dangerous-direct-browser-access": "true"
+    },
+    body: JSON.stringify({
+      model: aj.modelo,
+      max_tokens: 8000,
+      tools: [{ name: "registrar_formato", description: "Registra los datos leídos del formato.", input_schema: esquemaJSON(false) }],
+      tool_choice: { type: "tool", name: "registrar_formato" },
+      messages: [{ role: "user", content: [
+        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } },
+        { type: "text", text: INSTRUCCIONES + "\nUsa la herramienta registrar_formato." }
+      ] }]
+    })
+  });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error("Claude: " + (d.error && d.error.message || r.status));
+  const b = (d.content || []).find(x => x.type === "tool_use");
+  if (!b) throw new Error("Claude no devolvió datos");
+  return b.input;
+}
+
+function limpiarResultado(d) {
+  const filas = (d.filas || []).map(f => {
+    const o = {};
+    for (const c of CAMPOS_FILA) {
+      let v = f[c];
+      if (c.startsWith("cantidad")) v = (v === null || v === undefined || v === "") ? null : Number(v);
+      else v = (v === null || v === undefined) ? "" : String(v).trim();
+      o[c] = v;
+    }
+    return o;
+  });
+  return { fecha: (d.fecha || "").trim(), inspector: (d.inspector || "").trim(), proceso: d.proceso || "SIN MARCAR", filas };
+}
+
+/* ================= Procesamiento y cola ================= */
+let procesando = false;
+const $ = id => document.getElementById(id);
+
+async function recibirFotos(archivos) {
+  if (!archivos.length) return;
+  for (const f of archivos) {
+    const foto = await reducir(f, 2000, 0.9);
+    await guardar("pendientes", { id: uid(), nombre: f.name || "foto.jpg", foto, creado: Date.now() });
+  }
+  await procesarPendientes();
+}
+
+async function procesarPendientes() {
+  if (procesando) return;
+  const pend = (await todos("pendientes")).sort((a, b) => a.creado - b.creado);
+  if (!pend.length) { await refrescar(); return; }
+  if (!navigator.onLine) {
+    estado(`Sin internet: ${pend.length} foto(s) guardadas para leer después.`);
+    await refrescar(); return;
+  }
+  if (!leerAjustes().llave) { estado("Configura la llave en ⚙️ Ajustes para leer las fotos."); await refrescar(); return; }
+  procesando = true;
+  let hechas = 0, errores = 0;
+  for (const p of pend) {
+    estado(`<span class="spinner"></span>Leyendo foto ${hechas + errores + 1} de ${pend.length}…`, true);
+    try {
+      const datos = limpiarResultado(await leerConIA(p.foto));
+      const vista = await reducir(p.foto, 1400, 0.82);
+      await guardar("hojas", { id: uid(), archivo: p.nombre, foto: vista, creada: Date.now(), ...datos });
+      await borrar("pendientes", p.id);
+      hechas++;
+    } catch (e) {
+      errores++;
+      console.error(e);
+      toast(e.message);
+    }
+    await refrescar();
+  }
+  procesando = false;
+  estado(errores
+    ? `${hechas} hoja(s) leídas, ${errores} con error (quedan en pendientes).`
+    : `✓ ${hechas} hoja(s) leídas. Revisa las marcadas en amarillo.`);
+  await refrescar();
+}
+
+/* ================= Interfaz ================= */
+function estado(t, html) { html ? ($("estado").innerHTML = t) : ($("estado").textContent = t); }
+let tt;
+function toast(t) { const e = $("toast"); e.textContent = t; e.classList.add("ver"); clearTimeout(tt); tt = setTimeout(() => e.classList.remove("ver"), 3500); }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const porRevisar = h => h.filas.some(f => f.dudoso);
+const urls = [];
+
+async function refrescar() {
+  $("avisoLlave").hidden = !!leerAjustes().llave;
+  const pend = await todos("pendientes");
+  $("cajaPendientes").hidden = !pend.length || procesando;
+  $("btnPendientes").textContent = `⏳ Leer ${pend.length} foto(s) pendiente(s)`;
+
+  const hojas = (await todos("hojas")).sort((a, b) => b.creada - a.creada);
+  $("totHojas").textContent = hojas.length;
+  $("totFilas").textContent = hojas.reduce((s, h) => s + h.filas.length, 0);
+  $("totRev").textContent = hojas.filter(porRevisar).length;
+  urls.splice(0).forEach(u => URL.revokeObjectURL(u));
+  const lista = $("lista");
+  if (!hojas.length) { lista.innerHTML = '<div class="vacio">Aún no hay hojas. Toma una foto para empezar.</div>'; return; }
+  lista.innerHTML = "";
+  for (const h of hojas) {
+    const u = h.foto ? URL.createObjectURL(h.foto) : ""; if (u) urls.push(u);
+    const rev = porRevisar(h);
+    const div = document.createElement("div");
+    div.className = "hoja";
+    div.innerHTML = `<img src="${u}" alt="">
+      <div class="info"><div class="t">${esc(h.fecha || "Sin fecha")} · ${esc(h.proceso)}</div>
+      <div class="s">${esc(h.inspector || "Sin inspector")} · ${h.filas.length} filas</div></div>
+      <span class="badge ${rev ? "rev" : "ok"}">${rev ? "Revisar" : "OK"}</span>`;
+    div.onclick = () => abrirEditor(h.id);
+    lista.appendChild(div);
+  }
+}
+
+/* ---------- Editor ---------- */
+let hojaActual = null, urlEditor = "";
+async function abrirEditor(id) {
+  const hojas = await todos("hojas");
+  const h = hojas.find(x => x.id === id); if (!h) return;
+  hojaActual = JSON.parse(JSON.stringify({ ...h, foto: null })); hojaActual.foto = h.foto;
+  if (urlEditor) URL.revokeObjectURL(urlEditor);
+  urlEditor = h.foto ? URL.createObjectURL(h.foto) : "";
+  $("edFoto").src = urlEditor;
+  $("edFotoCaja").classList.remove("zoom");
+  $("edFecha").value = h.fecha; $("edInspector").value = h.inspector; $("edProceso").value = h.proceso;
+  pintarFilas();
+  $("editor").classList.add("abierto");
+}
+function pintarFilas() {
+  const tb = $("edFilas"); tb.innerHTML = "";
+  const cols = ["referencia","genero","talla","color","destino","cantidad_revisada","hallazgos","cantidad_defectuosa"];
+  hojaActual.filas.forEach((f, i) => {
+    const tr = document.createElement("tr");
+    if (f.dudoso) tr.className = "dudosa";
+    tr.innerHTML = cols.map(c => {
+      const num = c.startsWith("cantidad");
+      return `<td><input data-i="${i}" data-c="${c}" value="${esc(f[c] ?? "")}" ${num ? 'inputmode="numeric"' : ""} style="width:${c === "hallazgos" ? 120 : num ? 60 : 70}px"></td>`;
+    }).join("") + `<td><button class="quitar" data-quitar="${i}" aria-label="Quitar fila">✕</button></td>`;
+    tb.appendChild(tr);
+    if (f.dudoso) {
+      const n = document.createElement("tr"); n.className = "nota";
+      n.innerHTML = `<td colspan="9">⚠️ ${esc(f.dudoso)}<button data-okfila="${i}">✓ Ya revisé</button></td>`;
+      tb.appendChild(n);
+    }
+  });
+}
+$("edFilas").addEventListener("input", e => {
+  const t = e.target; if (!t.dataset.c) return;
+  const f = hojaActual.filas[+t.dataset.i];
+  f[t.dataset.c] = t.dataset.c.startsWith("cantidad") ? (t.value.trim() === "" ? null : Number(t.value.replace(/\D/g, ""))) : t.value;
+});
+$("edFilas").addEventListener("click", e => {
+  const q = e.target.dataset.quitar, ok = e.target.dataset.okfila;
+  if (q !== undefined) { hojaActual.filas.splice(+q, 1); pintarFilas(); }
+  if (ok !== undefined) { hojaActual.filas[+ok].dudoso = ""; pintarFilas(); }
+});
+$("edAgregar").onclick = () => {
+  const ult = hojaActual.filas[hojaActual.filas.length - 1] || {};
+  hojaActual.filas.push({ referencia: ult.referencia || "", genero: ult.genero || "", talla: "", color: ult.color || "", destino: "", cantidad_revisada: null, hallazgos: "", cantidad_defectuosa: null, dudoso: "" });
+  pintarFilas();
+};
+$("edFotoCaja").onclick = () => $("edFotoCaja").classList.toggle("zoom");
+function cerrarEditor() { $("editor").classList.remove("abierto"); hojaActual = null; }
+$("edCerrar").onclick = cerrarEditor;
+$("edCancelar").onclick = cerrarEditor;
+$("edGuardar").onclick = async () => {
+  hojaActual.fecha = $("edFecha").value.trim();
+  hojaActual.inspector = $("edInspector").value.trim();
+  hojaActual.proceso = $("edProceso").value;
+  await guardar("hojas", hojaActual);
+  cerrarEditor(); toast("Hoja guardada"); refrescar();
+};
+$("edBorrar").onclick = async () => {
+  if (!confirm("¿Borrar esta hoja de la lista?")) return;
+  await borrar("hojas", hojaActual.id); cerrarEditor(); refrescar();
+};
+
+/* ---------- Exportar a Excel ---------- */
+const ENCABEZADOS = ["Fecha","Inspector","Proceso","Referencia","Género","Talla","Color","Destino","Cantidad revisada","Hallazgos/código defecto","Cantidad uds defectuosas","Revisar","Archivo"];
+function aFecha(t) {
+  const m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})$/.exec(t || "");
+  if (!m) return t || "";
+  let a = +m[3]; if (a < 100) a += 2000;
+  return new Date(a, +m[2] - 1, +m[1]);
+}
+const soloNum = v => /^\d+$/.test(v || "") ? Number(v) : (v || "");
+
+async function exportar() {
+  const hojas = (await todos("hojas")).sort((a, b) => a.creada - b.creada);
+  if (!hojas.length) { toast("No hay hojas para exportar"); return; }
+  const filas = [ENCABEZADOS];
+  for (const h of hojas) for (const f of h.filas)
+    filas.push([aFecha(h.fecha), h.inspector, h.proceso, soloNum(f.referencia), f.genero, f.talla, soloNum(f.color), f.destino,
+      f.cantidad_revisada, f.hallazgos, f.cantidad_defectuosa, f.dudoso, h.archivo]);
+  const ws = XLSX.utils.aoa_to_sheet(filas, { cellDates: true, dateNF: "dd/mm/yyyy" });
+  ws["!cols"] = [12,18,16,11,8,7,9,10,10,22,12,36,28].map(w => ({ wch: w }));
+  ws["!autofilter"] = { ref: XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: filas.length - 1, c: ENCABEZADOS.length - 1 } }) };
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "Inspecciones");
+  const hoy = new Date();
+  const nombre = `Inspecciones_empaque_${String(hoy.getDate()).padStart(2, "0")}-${String(hoy.getMonth() + 1).padStart(2, "0")}-${hoy.getFullYear()}.xlsx`;
+  const datos = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+  const archivo = new File([datos], nombre, { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+
+  if (navigator.canShare && navigator.canShare({ files: [archivo] })) {
+    try { await navigator.share({ files: [archivo], title: nombre }); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const u = URL.createObjectURL(archivo);
+  const a = document.createElement("a"); a.href = u; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 5000);
+}
+$("btnExportar").onclick = () => exportar().catch(e => toast("Error al exportar: " + e.message));
+$("btnVaciar").onclick = async () => {
+  if (!confirm("¿Borrar todas las hojas de la lista? Hazlo solo después de exportar el Excel.")) return;
+  await vaciar("hojas"); refrescar(); toast("Lista vaciada");
+};
+
+/* ---------- Botones de foto ---------- */
+$("btnCamara").onclick = () => $("inCamara").click();
+$("btnGaleria").onclick = () => $("inGaleria").click();
+for (const id of ["inCamara", "inGaleria"]) {
+  $(id).onchange = e => { const fs = [...e.target.files]; e.target.value = ""; recibirFotos(fs).catch(err => toast(err.message)); };
+}
+$("btnPendientes").onclick = () => procesarPendientes();
+window.addEventListener("online", () => procesarPendientes());
+
+/* ---------- Ajustes ---------- */
+function pintarAjustes(prov) {
+  const a = leerAjustes();
+  $("ajProveedor").value = prov;
+  $("ajAyudaLlave").textContent = AYUDA_LLAVE[prov];
+  $("ajLlave").value = prov === a.proveedor ? a.llave : (a["llave_" + prov] || "");
+  $("ajModelo").value = prov === a.proveedor ? a.modelo : (a["modelo_" + prov] || MODELOS[prov]);
+}
+$("btnAjustes").onclick = () => { pintarAjustes(leerAjustes().proveedor); $("dlgAjustes").showModal(); };
+$("ajProveedor").onchange = e => pintarAjustes(e.target.value);
+$("formAjustes").addEventListener("submit", e => {
+  if (e.submitter && e.submitter.value === "guardar") {
+    const a = leerAjustes(), p = $("ajProveedor").value;
+    a["llave_" + a.proveedor] = a.llave; a["modelo_" + a.proveedor] = a.modelo;
+    a.proveedor = p; a.llave = $("ajLlave").value.trim(); a.modelo = $("ajModelo").value.trim() || MODELOS[p];
+    guardarAjustes(a); refrescar(); toast("Ajustes guardados");
+    setTimeout(procesarPendientes, 300);
+  }
+});
+
+/* ---------- Arranque ---------- */
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+refrescar();
+</script>
+</body>
+</html>
