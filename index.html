@@ -77,6 +77,7 @@
   .dlg h3{margin:0 0 12px;color:var(--azul)}
   .dlg label{display:block;font-size:13px;color:var(--gris);margin:10px 0 4px}
   .dlg p{font-size:12px;color:var(--gris);margin:6px 0 0}
+  .pasos{background:#e8eef6;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5}
   .dlg .fila-btn{margin-top:16px}
   .spinner{width:16px;height:16px;border:2px solid #cfd8e3;border-top-color:var(--azul2);border-radius:50%;display:inline-block;animation:g 0.8s linear infinite;vertical-align:-3px;margin-right:6px}
   @keyframes g{to{transform:rotate(360deg)}}
@@ -92,7 +93,7 @@
 </header>
 
 <main>
-  <div class="aviso" id="avisoLlave" hidden>Primero configura la llave de la IA en ⚙️ Ajustes.</div>
+  <div class="aviso" id="avisoLlave" hidden>Primero conecta Gemini en ⚙️ Ajustes (es gratis).</div>
 
   <section class="tarjeta">
     <h2>Nueva hoja</h2>
@@ -167,25 +168,26 @@
 
 <!-- Ajustes -->
 <dialog id="dlgAjustes">
-  <form class="dlg" method="dialog" id="formAjustes">
-    <h3>Ajustes</h3>
-    <label for="ajProveedor">Proveedor de IA</label>
-    <select id="ajProveedor">
-      <option value="gemini">Google Gemini</option>
-      <option value="claude">Anthropic Claude</option>
-    </select>
-    <label for="ajLlave">Llave (API key)</label>
-    <input id="ajLlave" type="password" autocomplete="off" placeholder="Pega aquí tu llave">
-    <p id="ajAyudaLlave"></p>
+  <div class="dlg">
+    <h3>Conectar Gemini</h3>
+    <p style="margin:-6px 0 12px">Gratis. Gemini lee la letra a mano de la foto y llena la tabla.</p>
+    <div class="pasos"><b>Cómo conseguir tu llave</b><br>1. Entra a <b>aistudio.google.com</b> con tu cuenta de Google.<br>2. Toca <b>Get API key</b> y luego <b>Create API key</b>.<br>3. Cópiala y pégala aquí. No pide tarjeta de crédito.</div>
+    <label for="ajLlave">Tu llave de Gemini</label>
+    <input id="ajLlave" type="password" autocomplete="off" placeholder="AIza…">
     <label for="ajModelo">Modelo</label>
-    <input id="ajModelo" autocomplete="off">
-    <p>Si sale error de modelo, cámbialo aquí sin tocar el código.</p>
-    <p>La llave se guarda solo en este celular.</p>
-    <div class="fila-btn">
-      <button class="btn sec" value="cancelar" type="submit">Cancelar</button>
-      <button class="btn" value="guardar" type="submit" id="ajGuardar">Guardar</button>
+    <select id="ajModelo">
+      <option value="gemini-flash-latest">Flash (recomendado, lee mejor)</option>
+      <option value="gemini-flash-lite-latest">Flash-Lite (más rápido, más consultas al día)</option>
+    </select>
+    <p>Privacidad: en la versión gratuita, Google puede usar lo que se le envía para mejorar sus productos. La app solo envía la foto del formato. La llave queda guardada solo en este celular.</p>
+    <div class="fila-btn"><button class="btn" id="ajGuardar">Guardar</button></div>
+    <div class="fila-btn" style="margin-top:10px">
+      <button class="btn sec" id="ajProbar">Probar conexión</button>
+      <button class="btn peligro" id="ajQuitar">Quitar llave</button>
     </div>
-  </form>
+    <p id="ajRes" style="margin-top:10px;font-size:13px"></p>
+    <div class="fila-btn" style="margin-top:6px"><button class="btn sec" id="ajCerrar">Cerrar</button></div>
+  </div>
 </dialog>
 
 <div class="toast" id="toast"></div>
@@ -194,11 +196,10 @@
 <script>
 "use strict";
 /* ================= Configuración ================= */
-const MODELOS = { gemini: "gemini-3.7-flash", claude: "claude-sonnet-5-5" };
-const AYUDA_LLAVE = {
-  gemini: "Gratis en aistudio.google.com → Get API key. Ojo: en la capa gratuita Google puede usar los datos para mejorar sus productos.",
-  claude: "En console.anthropic.com → API Keys. Se paga por uso (unos centavos de dólar por foto)."
-};
+const MODELO_DEF = "gemini-flash-latest";
+// Si el modelo elegido está saturado o no existe, se prueba el siguiente sin esperar.
+const RESPALDO = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-3.6-flash", "gemini-3.5-flash"];
+const TIEMPO_MAX = 45000; // 45 s por intento
 const INSTRUCCIONES = `Esta foto es un formato de planta de confección: "FORMATO INSPECCIÓN EMPAQUE 100%" (código 10F-106), diligenciado a mano. La foto puede estar rotada; léela en la orientación correcta.
 
 Columnas de la tabla, en orden: Referencia | Genero | Talla | Color | Destino | Cantidad Revisada | Hallazgos/código defecto | Cantidad Uds defectuosas.
@@ -216,18 +217,15 @@ Reglas:
 
 const CAMPOS_FILA = ["referencia","genero","talla","color","destino","cantidad_revisada","hallazgos","cantidad_defectuosa","dudoso"];
 
-function esquemaJSON(estiloGemini) {
-  const S = t => estiloGemini ? t.toUpperCase() : t;
-  const entero = estiloGemini ? { type: "INTEGER", nullable: true } : { type: ["integer","null"] };
-  const fila = { type: S("object"), properties: {}, required: CAMPOS_FILA };
-  for (const c of CAMPOS_FILA) fila.properties[c] = c.startsWith("cantidad") ? entero : { type: S("string") };
+function esquemaJSON() {
+  const fila = { type: "OBJECT", properties: {}, required: CAMPOS_FILA };
+  for (const c of CAMPOS_FILA) fila.properties[c] = c.startsWith("cantidad") ? { type: "INTEGER", nullable: true } : { type: "STRING" };
   return {
-    type: S("object"),
+    type: "OBJECT",
     properties: {
-      fecha: { type: S("string") },
-      inspector: { type: S("string") },
-      proceso: { type: S("string"), enum: ["ETIQUETADO","AUDITORÍA FINAL","SIN MARCAR"] },
-      filas: { type: S("array"), items: fila }
+      fecha: { type: "STRING" }, inspector: { type: "STRING" },
+      proceso: { type: "STRING", enum: ["ETIQUETADO","AUDITORÍA FINAL","SIN MARCAR"] },
+      filas: { type: "ARRAY", items: fila }
     },
     required: ["fecha","inspector","proceso","filas"]
   };
@@ -236,13 +234,10 @@ function esquemaJSON(estiloGemini) {
 /* ================= Ajustes ================= */
 function leerAjustes() {
   let a = {};
-  try { a = JSON.parse(localStorage.getItem("ajustes") || "{}"); } catch (e) {}
-  a.proveedor = a.proveedor || "gemini";
-  a.modelo = a.modelo || MODELOS[a.proveedor];
-  a.llave = a.llave || "";
-  return a;
+  try { a = JSON.parse(localStorage.getItem("gemini") || "{}"); } catch (e) {}
+  return { key: a.key || "", modelo: a.modelo || MODELO_DEF };
 }
-function guardarAjustes(a) { try { localStorage.setItem("ajustes", JSON.stringify(a)); } catch (e) {} }
+function guardarAjustes(a) { try { localStorage.setItem("gemini", JSON.stringify(a)); } catch (e) {} }
 
 /* ================= Base de datos local (IndexedDB) ================= */
 const dbP = new Promise((ok, mal) => {
@@ -295,84 +290,62 @@ function aBase64(blob) {
 
 /* ================= Lectura con IA ================= */
 async function leerConIA(blob) {
-  const aj = leerAjustes();
-  if (!aj.llave) throw new Error("Falta la llave de la IA (⚙️ Ajustes)");
+  const g = leerAjustes();
+  if (!g.key) throw new Error("sin_llave");
+  if (!navigator.onLine) throw new Error("sin_internet");
   const b64 = await aBase64(blob);
-  return aj.proveedor === "claude" ? leerClaude(aj, b64) : leerGemini(aj, b64);
-}
-
-const RESPALDO_GEMINI = ["gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"];
-const esperar = ms => new Promise(r => setTimeout(r, ms));
-
-// Prueba el modelo elegido y, si está saturado, reintenta y pasa a los de respaldo.
-async function leerGemini(aj, b64) {
-  const modelos = [aj.modelo, ...RESPALDO_GEMINI.filter(m => m !== aj.modelo)];
+  const modelos = [g.modelo, ...RESPALDO.filter(m => m !== g.modelo)];
   let ultimo;
-  for (const modelo of modelos) {
-    for (let intento = 0; intento < 2; intento++) {
-      try {
-        if (modelo !== aj.modelo || intento) estado(`<span class="spinner"></span>Gemini ocupado, probando ${esc(modelo)}…`, true);
-        return await llamarGemini(aj.llave, modelo, b64);
-      } catch (e) {
-        ultimo = e;
-        if (!e.reintentable) throw e;
-        if (!e.saltar) await esperar(3000 * (intento + 1));
-        if (e.saltar) break;
-      }
+  for (const [i, modelo] of modelos.entries()) {
+    if (i) estado(`<span class="spinner"></span>Gemini ocupado, probando otro modelo…`, true);
+    try { return await llamarGemini(g.key, modelo, b64); }
+    catch (e) {
+      ultimo = e;
+      if (!["servidor", "limite", "modelo", "tiempo"].includes(e.message)) throw e; // llave mala, sin internet: no sirve probar otro
     }
   }
   throw ultimo;
 }
 
-async function llamarGemini(llave, modelo, b64) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent?key=${encodeURIComponent(llave)}`;
-  const r = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: b64 } }, { text: INSTRUCCIONES }] }],
-      generationConfig: { responseMimeType: "application/json", responseSchema: esquemaJSON(true), temperature: 0 }
-    })
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const err = new Error("Gemini: " + (d.error && d.error.message || r.status));
-    // 503/500 = saturado (reintentar); 429 = cuota del modelo (pasar a otro); 404 = modelo no existe (pasar a otro)
-    err.reintentable = [429, 500, 503, 404].includes(r.status);
-    err.saltar = r.status === 429 || r.status === 404;
-    throw err;
-  }
-  const partes = (d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts) || [];
-  const texto = partes.filter(p => p.text && !p.thought).map(p => p.text).join("");
-  if (!texto) throw new Error("Gemini no devolvió datos");
-  return JSON.parse(texto);
+async function llamarGemini(key, modelo, b64, conPensamiento) {
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), TIEMPO_MAX);
+  const config = { responseMimeType: "application/json", responseSchema: esquemaJSON(), temperature: 0 };
+  if (!conPensamiento) config.thinkingConfig = { thinkingLevel: "low" }; // responde más rápido
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+      method: "POST", signal: ctl.signal,
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: "image/jpeg", data: b64 } }, { text: INSTRUCCIONES }] }], generationConfig: config })
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const msg = (j.error && j.error.message) || "";
+      if (r.status === 400 && /think/i.test(msg) && !conPensamiento) return llamarGemini(key, modelo, b64, true);
+      if (r.status === 400 && /api key/i.test(msg)) throw new Error("llave");
+      throw new Error(r.status === 429 ? "limite" : r.status === 404 ? "modelo" : (r.status === 401 || r.status === 403) ? "llave" : "servidor");
+    }
+    const partes = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+    const texto = partes.filter(p => p.text && !p.thought).map(p => p.text).join("");
+    if (!texto) throw new Error("vacio");
+    return JSON.parse(texto);
+  } catch (e) {
+    if (e.name === "AbortError") throw new Error("tiempo");
+    if (e instanceof TypeError) throw new Error("sin_internet");
+    throw e;
+  } finally { clearTimeout(to); }
 }
 
-async function leerClaude(aj, b64) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: {
-      "content-type": "application/json",
-      "x-api-key": aj.llave,
-      "anthropic-version": "2023-06-01",
-      "anthropic-dangerous-direct-browser-access": "true"
-    },
-    body: JSON.stringify({
-      model: aj.modelo,
-      max_tokens: 8000,
-      tools: [{ name: "registrar_formato", description: "Registra los datos leídos del formato.", input_schema: esquemaJSON(false) }],
-      tool_choice: { type: "tool", name: "registrar_formato" },
-      messages: [{ role: "user", content: [
-        { type: "image", source: { type: "base64", media_type: "image/jpeg", data: b64 } },
-        { type: "text", text: INSTRUCCIONES + "\nUsa la herramienta registrar_formato." }
-      ] }]
-    })
-  });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error("Claude: " + (d.error && d.error.message || r.status));
-  const b = (d.content || []).find(x => x.type === "tool_use");
-  if (!b) throw new Error("Claude no devolvió datos");
-  return b.input;
+function motivoGemini(e) {
+  return {
+    sin_llave: "Falta conectar Gemini (⚙️ Ajustes)",
+    sin_internet: "Sin conexión con Gemini",
+    limite: "Gemini llegó a su límite gratuito por ahora; intenta en un rato",
+    llave: "La llave de Gemini no es válida (revísala en ⚙️ Ajustes)",
+    servidor: "Gemini está saturado en este momento; intenta en un rato",
+    modelo: "El modelo de Gemini no está disponible",
+    tiempo: "Gemini tardó demasiado",
+    vacio: "Gemini no devolvió datos"
+  }[e && e.message] || ("Gemini no respondió" + (e && e.message ? ": " + e.message : ""));
 }
 
 function limpiarResultado(d) {
@@ -396,7 +369,7 @@ const $ = id => document.getElementById(id);
 async function recibirFotos(archivos) {
   if (!archivos.length) return;
   for (const f of archivos) {
-    const foto = await reducir(f, 2000, 0.9);
+    const foto = await reducir(f, 1600, 0.85);
     await guardar("pendientes", { id: uid(), nombre: f.name || "foto.jpg", foto, creado: Date.now() });
   }
   await procesarPendientes();
@@ -410,7 +383,7 @@ async function procesarPendientes() {
     estado(`Sin internet: ${pend.length} foto(s) guardadas para leer después.`);
     await refrescar(); return;
   }
-  if (!leerAjustes().llave) { estado("Configura la llave en ⚙️ Ajustes para leer las fotos."); await refrescar(); return; }
+  if (!leerAjustes().key) { estado("Conecta Gemini en ⚙️ Ajustes para leer las fotos."); await refrescar(); return; }
   procesando = true;
   let hechas = 0, errores = 0;
   for (const p of pend) {
@@ -424,7 +397,7 @@ async function procesarPendientes() {
     } catch (e) {
       errores++;
       console.error(e);
-      toast(e.message);
+      toast(motivoGemini(e));
     }
     await refrescar();
   }
@@ -444,7 +417,7 @@ const porRevisar = h => h.filas.some(f => f.dudoso);
 const urls = [];
 
 async function refrescar() {
-  $("avisoLlave").hidden = !!leerAjustes().llave;
+  $("avisoLlave").hidden = !!leerAjustes().key;
   const pend = await todos("pendientes");
   $("cajaPendientes").hidden = !pend.length || procesando;
   $("btnPendientes").textContent = `⏳ Leer ${pend.length} foto(s) pendiente(s)`;
@@ -584,27 +557,46 @@ for (const id of ["inCamara", "inGaleria"]) {
 $("btnPendientes").onclick = () => procesarPendientes();
 window.addEventListener("online", () => procesarPendientes());
 
-/* ---------- Ajustes ---------- */
-function pintarAjustes(prov) {
-  const a = leerAjustes();
-  $("ajProveedor").value = prov;
-  $("ajAyudaLlave").textContent = AYUDA_LLAVE[prov];
-  $("ajLlave").value = prov === a.proveedor ? a.llave : (a["llave_" + prov] || "");
-  $("ajModelo").value = prov === a.proveedor ? a.modelo : (a["modelo_" + prov] || MODELOS[prov]);
-}
-$("btnAjustes").onclick = () => { pintarAjustes(leerAjustes().proveedor); $("dlgAjustes").showModal(); };
-$("ajProveedor").onchange = e => pintarAjustes(e.target.value);
-$("formAjustes").addEventListener("submit", e => {
-  if (e.submitter && e.submitter.value === "guardar") {
-    const a = leerAjustes(), p = $("ajProveedor").value;
-    a["llave_" + a.proveedor] = a.llave; a["modelo_" + a.proveedor] = a.modelo;
-    a.proveedor = p; a.llave = $("ajLlave").value.trim(); a.modelo = $("ajModelo").value.trim() || MODELOS[p];
-    guardarAjustes(a); refrescar(); toast("Ajustes guardados");
-    setTimeout(procesarPendientes, 300);
-  }
-});
+/* ---------- Ajustes (Gemini) ---------- */
+function guardarDialogo() { guardarAjustes({ key: $("ajLlave").value.trim(), modelo: $("ajModelo").value }); }
+$("btnAjustes").onclick = () => {
+  const g = leerAjustes();
+  $("ajLlave").value = g.key; $("ajModelo").value = g.modelo; $("ajRes").textContent = "";
+  $("ajQuitar").hidden = !g.key;
+  $("dlgAjustes").showModal();
+};
+$("ajGuardar").onclick = () => {
+  guardarDialogo(); $("dlgAjustes").close();
+  toast(leerAjustes().key ? "Gemini conectado" : "Gemini desconectado");
+  refrescar(); setTimeout(procesarPendientes, 300);
+};
+$("ajProbar").onclick = async () => {
+  guardarDialogo();
+  const g = leerAjustes(), res = $("ajRes");
+  if (!g.key) { res.textContent = "Pega primero tu llave."; return; }
+  res.innerHTML = '<span class="spinner"></span>Probando…';
+  const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(g.modelo)}:generateContent`, {
+      method: "POST", signal: ctl.signal,
+      headers: { "content-type": "application/json", "x-goog-api-key": g.key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: "Responde solo con la palabra: listo" }] }] })
+    });
+    const j = await r.json().catch(() => ({}));
+    const msg = (j.error && j.error.message) || "";
+    if (r.ok) res.textContent = "✓ Conectado. Ya puedes leer fotos.";
+    else res.textContent = (r.status === 429 ? "La llave sirve, pero Gemini llegó a su límite por ahora."
+      : r.status === 503 || r.status === 500 ? "La llave sirve, pero Gemini está saturado en este momento."
+      : (r.status === 400 && /api key/i.test(msg)) || r.status === 401 || r.status === 403 ? "La llave no es válida. Revisa que la copiaste completa."
+      : "Gemini respondió con error " + r.status + ".");
+  } catch (e) { res.textContent = e.name === "AbortError" ? "Gemini tardó demasiado." : "Sin conexión con Gemini."; }
+  finally { clearTimeout(to); }
+};
+$("ajQuitar").onclick = () => { guardarAjustes({ key: "", modelo: $("ajModelo").value }); $("ajLlave").value = ""; $("dlgAjustes").close(); toast("Llave quitada"); refrescar(); };
+$("ajCerrar").onclick = () => $("dlgAjustes").close();
 
 /* ---------- Arranque ---------- */
+try { const v = JSON.parse(localStorage.getItem("ajustes") || "null"); if (v && v.llave && !leerAjustes().key) guardarAjustes({ key: v.llave, modelo: MODELO_DEF }); } catch (e) {}
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 refrescar();

@@ -1,6 +1,6 @@
 // Guarda la app en el celular para que abra sin internet.
 // Con internet siempre carga la versión más nueva; sin internet usa la guardada.
-const VERSION = "lector-empaque-v3";
+const VERSION = "lector-empaque-v4";
 const ARCHIVOS = ["./", "index.html", "manifest.json", "xlsx.full.min.js", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
